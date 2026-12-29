@@ -22,3 +22,43 @@ curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
 curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4
 bash get_helm.sh && rm get_helm.sh
 ```
+
+## Health-check
+
+| Ruta      | Pregunta que responde            | Con la BD caída | Con Redis caído  |
+|-----------|----------------------------------|-----------------|------------------|
+| `/health` | ¿El proceso está vivo?           | 200             | 200              |
+| `/status` | ¿Puede atender a los usuarios?   | 503             | 200 (`degraded`) |
+
+`/health` está pensada para la *liveness probe* y `/status` para la *readiness probe*.
+
+## Tests
+
+```bash
+make test
+```
+
+Solo necesita Docker. Construye la imagen de tests, arranca un PostgreSQL y un Redis
+temporales, ejecuta los tests contra ellos y lo borra todo al terminar.
+
+| Fichero            | Qué comprueba                                                          |
+|--------------------|------------------------------------------------------------------------|
+| `test_health.py`   | `/health` responde, y con la BD caída `/status` devuelve 503           |
+| `test_database.py` | Hay conexión, existen las tablas y la portada lee de la BD             |
+| `test_redis.py`    | La segunda lectura sale de Redis y, sin Redis, la app sigue funcionando |
+
+Salida:
+
+```text
+tests/test_database.py::test_conexion_a_la_bd PASSED                     [ 11%]
+tests/test_database.py::test_existen_las_tablas PASSED                   [ 22%]
+tests/test_database.py::test_la_portada_lee_de_la_bd PASSED              [ 33%]
+tests/test_health.py::test_health_responde_ok PASSED                     [ 44%]
+tests/test_health.py::test_con_la_bd_caida_sigue_viva_pero_no_lista PASSED [ 55%]
+tests/test_redis.py::test_redis_responde PASSED                          [ 66%]
+tests/test_redis.py::test_la_segunda_lectura_sale_de_redis PASSED        [ 77%]
+tests/test_redis.py::test_invalidar_la_cache_obliga_a_volver_a_la_bd PASSED [ 88%]
+tests/test_redis.py::test_sin_redis_la_app_sigue_funcionando PASSED      [100%]
+
+============================== 9 passed in 0.12s ===============================
+```

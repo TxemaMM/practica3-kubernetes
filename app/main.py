@@ -409,6 +409,16 @@ def vote(game_id):
     return redirect(url_for("index"))
 
 
+# Dos comprobaciones distintas, pensadas para las probes de Kubernetes:
+#   /health -> liveness:  ¿el proceso responde? No mira la BD ni Redis a propósito:
+#              si la BD cae, reiniciar la web no la arregla.
+#   /status -> readiness: ¿puede atender usuarios? Con la BD caída devuelve 503
+#              y Kubernetes deja de enviarle tráfico.
+@app.get("/health")
+def health():
+    return jsonify(status="ok")
+
+
 @app.get("/status")
 def status():
     db_ok = check_db()
