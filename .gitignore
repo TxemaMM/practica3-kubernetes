@@ -1,0 +1,9 @@
+# Secretos
+*.env
+
+# Python / editor
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.vscode/
