@@ -1,0 +1,109 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+spec:
+  clusterIP: None
+  selector:
+    app: minio
+  ports:
+    - port: 9000
+---
+# Almacenamiento compartido: todas las réplicas de la web leen de aquí las imágenes
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: minio
+spec:
+  serviceName: minio
+  replicas: 1
+  selector:
+    matchLabels:
+      app: minio
+  template:
+    metadata:
+      labels:
+        app: minio
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+      containers:
+        - name: minio
+          # minio/minio ya no existe en Docker Hub; esta es pública y no pide cuenta
+          image: cgr.dev/chainguard/minio:latest
+          imagePullPolicy: IfNotPresent
+          args: [server, /data]
+          ports:
+            - containerPort: 9000
+          envFrom:
+            - secretRef:
+                name: minio
+          readinessProbe:
+            httpGet:
+              path: /minio/health/ready
+              port: 9000
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /minio/health/live
+              port: 9000
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+---
+# Tarea de una sola vez: crea el bucket y sube las imágenes iniciales
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-init
+spec:
+  backoffLimit: 10                # reintenta mientras MinIO arranca
+  ttlSecondsAfterFinished: 300    # se borra sola 5 minutos después de acabar
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: upload
+          image: game-ranking:local    # la imagen de la web ya trae la librería de MinIO
+          command: [python, /images/upload.py]
+          env:
+            - name: MINIO_ENDPOINT
+              value: minio:9000
+            - name: MINIO_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio
+                  key: MINIO_ROOT_USER
+            - name: MINIO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio
+                  key: MINIO_ROOT_PASSWORD
+          volumeMounts:
+            - name: images
+              mountPath: /images
+      volumes:
+        - name: images
+          configMap:
+            name: game-images

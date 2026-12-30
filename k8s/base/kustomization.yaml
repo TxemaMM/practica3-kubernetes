@@ -1,0 +1,15 @@
+# Lo común a dev y pro. Cada entorno lo reutiliza y solo cambia lo suyo.
+# (namespaces.yaml lo aplica "make cluster" al crear el clúster)
+resources:
+  - ../../db
+  - ../../assets
+  - postgres.yaml
+  - minio.yaml
+  - web.yaml
+
+# Configuración de la web que NO es secreta
+configMapGenerator:
+  - name: web-config
+    literals:
+      - DB_HOST=postgres
+      - MINIO_ENDPOINT=minio:9000

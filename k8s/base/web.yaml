@@ -1,0 +1,91 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector:
+    app: web               # reparte entre todos los pods con esta etiqueta
+  ports:
+    - port: 80
+      targetPort: http
+---
+# Deployment: la web no guarda nada dentro, así que sus réplicas son intercambiables
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 2              # pro lo sube a 4
+  selector:
+    matchLabels:
+      app: web
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0    # al actualizar, no quita un pod hasta que el nuevo está listo
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      # Reparte las réplicas entre nodos: si cae uno, quedan pods en los demás
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: web
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: web
+          image: game-ranking:local
+          ports:
+            - name: http
+              containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: web-config
+            - secretRef:
+                name: postgres
+            - secretRef:
+                name: web
+          env:
+            - name: MINIO_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio
+                  key: MINIO_ROOT_USER
+            - name: MINIO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio
+                  key: MINIO_ROOT_PASSWORD
+          # ¿Puede atender usuarios? Si no, deja de recibir tráfico
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 4
+          # ¿Sigue vivo? Si no, Kubernetes lo reinicia
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          # Al apagarse espera 5 s: así el Ingress deja de enviarle tráfico antes
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 256Mi

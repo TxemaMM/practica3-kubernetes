@@ -43,6 +43,39 @@ Namespaces (no se usa `default`):
 - `ranking`: la aplicación, PostgreSQL, Redis y MinIO.
 - `monitoring`: Prometheus y Grafana.
 
+## Desplegar la aplicación
+
+```bash
+make hosts             # solo la primera vez: añade los dominios a /etc/hosts
+make deploy ENV=dev    # http://app.dev.localhost:8080
+make deploy ENV=pro    # http://app.pro.localhost:8081
+make status ENV=pro    # qué hay desplegado y en qué nodo
+```
+
+`make deploy` sirve para la primera vez y para actualizar: construye la imagen, la mete en
+el clúster, crea los Secrets que falten, aplica los manifiestos y espera a que todo arranque.
+
+| Pieza      | Recurso     | dev        | pro        | Por qué ese recurso                              |
+|------------|-------------|------------|------------|--------------------------------------------------|
+| Web        | Deployment  | 2 réplicas | 4 réplicas | No guarda nada dentro: sus pods son iguales      |
+| PostgreSQL | StatefulSet | 1          | 1          | Tiene datos y necesita conservar su disco        |
+| MinIO      | StatefulSet | 1          | 1          | Igual: guarda las imágenes que comparten las webs |
+| Redis      | Deployment  | no hay     | 1          | Es una caché: si se pierde, se vuelve a llenar   |
+
+Los manifiestos comunes están en `k8s/base`. `k8s/dev` y `k8s/pro` los reutilizan con
+Kustomize (viene dentro de `kubectl`) y solo indican lo que cambia.
+
+### Secrets
+
+No hay ninguna contraseña en el repositorio. `scripts/secrets.sh` las genera al azar y las
+guarda en Secrets de Kubernetes, distintas en dev y en pro. Si ya existen, no las toca.
+
+### Imagen de MinIO
+
+`minio/minio` se retiró de Docker Hub en septiembre de 2026. Se usa
+`cgr.dev/chainguard/minio`: no es la oficial, sino MinIO compilado por Chainguard, y se
+descarga sin cuenta.
+
 ## Health-check
 
 | Ruta      | Pregunta que responde            | Con la BD caída | Con Redis caído  |

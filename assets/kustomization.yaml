@@ -1,0 +1,18 @@
+# Mete las imágenes iniciales y el script que las sube a MinIO en un ConfigMap
+configMapGenerator:
+  - name: game-images
+    files:
+      - upload.py
+      - images/default.jpg
+      - images/game-1.jpg
+      - images/game-2.jpg
+      - images/game-3.jpg
+      - images/game-4.jpg
+      - images/game-5.jpg
+      - images/game-6.jpg
+      - images/game-7.jpg
+      - images/game-8.jpg
+      - images/game-9.jpg
+      - images/game-10.jpg
+generatorOptions:
+  disableNameSuffixHash: true

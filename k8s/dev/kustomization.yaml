@@ -1,0 +1,12 @@
+# Desarrollo: lo común con 2 réplicas y sin Redis
+namespace: ranking
+resources:
+  - ../base
+  - ingress.yaml
+
+configMapGenerator:
+  - name: web-config
+    behavior: merge
+    literals:
+      - APP_ENV=dev
+      - CACHE_ENABLED=false

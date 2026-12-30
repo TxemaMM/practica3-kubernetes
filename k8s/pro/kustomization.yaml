@@ -1,0 +1,30 @@
+# Producción: lo común con 4 réplicas y con Redis
+namespace: ranking
+resources:
+  - ../base
+  - ingress.yaml
+  - redis.yaml
+
+replicas:
+  - name: web
+    count: 4
+
+configMapGenerator:
+  - name: web-config
+    behavior: merge
+    literals:
+      - APP_ENV=pro
+      - CACHE_ENABLED=true
+      - REDIS_HOST=redis
+
+# La web también necesita la contraseña de Redis
+patches:
+  - target:
+      kind: Deployment
+      name: web
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/envFrom/-
+        value:
+          secretRef:
+            name: redis

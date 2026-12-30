@@ -1,0 +1,7 @@
+# Convierte init.sql en un ConfigMap para que PostgreSQL lo ejecute al nacer
+configMapGenerator:
+  - name: db-init
+    files:
+      - init.sql
+generatorOptions:
+  disableNameSuffixHash: true
