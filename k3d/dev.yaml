@@ -1,0 +1,12 @@
+# Clúster de desarrollo: 1 servidor (el cerebro) + 1 agente (donde corren los pods)
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: dev
+servers: 1
+agents: 1
+image: rancher/k3s:v1.37.4-k3s1   # versión fija: el mismo Kubernetes en todos los equipos
+ports:
+  - port: 127.0.0.1:8080:80       # localhost:8080 -> puerto 80 del LoadBalancer
+    nodeFilters:
+      - loadbalancer

@@ -1,0 +1,10 @@
+# Un namespace es una carpeta dentro del clúster. No usamos "default".
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ranking       # la aplicación: web, PostgreSQL, Redis y MinIO
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring    # Prometheus y Grafana

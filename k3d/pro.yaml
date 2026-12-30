@@ -1,0 +1,12 @@
+# Clúster de producción: 1 servidor + 2 agentes, para repartir las 4 réplicas de la web
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: pro
+servers: 1
+agents: 2
+image: rancher/k3s:v1.37.4-k3s1   # la misma versión que en dev
+ports:
+  - port: 127.0.0.1:8081:80       # otro puerto que dev, para tener los dos a la vez
+    nodeFilters:
+      - loadbalancer

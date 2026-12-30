@@ -23,6 +23,26 @@ curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scrip
 bash get_helm.sh && rm get_helm.sh
 ```
 
+## Clústeres
+
+```bash
+make cluster ENV=dev       # crea el clúster de desarrollo
+make cluster ENV=pro       # crea el de producción
+make cluster-delete ENV=dev   # lo borra con todo lo que tenga dentro
+```
+
+| Entorno | Nodos                  | Puerto en el portátil | Contexto de kubectl |
+|---------|------------------------|-----------------------|---------------------|
+| dev     | 1 servidor + 1 agente  | 8080                  | `k3d-dev`           |
+| pro     | 1 servidor + 2 agentes | 8081                  | `k3d-pro`           |
+
+Cada uno usa un puerto distinto del LoadBalancer, así pueden estar los dos en marcha a la vez.
+
+Namespaces (no se usa `default`):
+
+- `ranking`: la aplicación, PostgreSQL, Redis y MinIO.
+- `monitoring`: Prometheus y Grafana.
+
 ## Health-check
 
 | Ruta      | Pregunta que responde            | Con la BD caída | Con Redis caído  |
