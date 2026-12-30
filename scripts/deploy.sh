@@ -6,6 +6,9 @@ cd "$(dirname "$0")/.."
 ENV=${1:?Uso: deploy.sh dev|pro}
 KUBECTL="kubectl --context k3d-$ENV --namespace ranking"
 IMAGE=game-ranking:local
+PORT=8080
+[ "$ENV" = pro ] && PORT=8081
+URL="http://app.$ENV.localhost:$PORT"
 
 echo "==> Construyendo la imagen y metiéndola en el clúster"
 docker build --quiet --tag "$IMAGE" app
@@ -36,3 +39,12 @@ if ! wait_all; then
     $KUBECTL get pods >&2
     exit 1
 fi
+
+# Que los pods estén en marcha no basta: la portada tiene que abrirse de verdad
+echo "==> Comprobando la portada"
+if ! curl -fsS --retry 5 --retry-all-errors --output /dev/null "$URL"; then
+    echo "ERROR: la portada no responde bien. Último error de la web:" >&2
+    $KUBECTL logs --selector app=web --tail=200 | grep Error | tail -n 3 >&2 || true
+    exit 1
+fi
+echo "Listo: $URL"

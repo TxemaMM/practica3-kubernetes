@@ -36,6 +36,7 @@ spec:
           labelSelector:
             matchLabels:
               app: web
+          matchLabelKeys: [pod-template-hash]   # al actualizar, cuenta solo los pods nuevos
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

@@ -13,6 +13,9 @@ RUN useradd --system --no-create-home --uid 10001 appuser
 COPY main.py .
 COPY static static
 COPY templates templates
+# La web no se ejecuta como root: necesita permiso de lectura sobre estos ficheros,
+# tengan los permisos que tengan en el portátil donde se construye la imagen
+RUN chmod -R a+rX /app
 
 # --- test: añade pytest y los tests (docker build --target test) ---
 FROM base AS test
