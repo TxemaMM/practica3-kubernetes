@@ -1,0 +1,14 @@
+# Le dice a Prometheus: pide /metrics a cada pod que haya detrás del Service "web"
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: web
+spec:
+  namespaceSelector:
+    matchNames: [ranking]
+  selector:
+    matchLabels:
+      app: web
+  endpoints:
+    - port: http
+      path: /metrics

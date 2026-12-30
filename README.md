@@ -76,6 +76,40 @@ guarda en Secrets de Kubernetes, distintas en dev y en pro. Si ya existen, no la
 `cgr.dev/chainguard/minio`: no es la oficial, sino MinIO compilado por Chainguard, y se
 descarga sin cuenta.
 
+## Monitorización
+
+```bash
+make monitoring ENV=dev         # instala Prometheus y Grafana con Helm
+make grafana-password ENV=dev   # contraseña del usuario admin
+make traffic ENV=dev            # un minuto de visitas, para ver moverse las gráficas
+```
+
+| Entorno | Grafana                             |
+|---------|-------------------------------------|
+| dev     | <http://grafana.dev.localhost:8080> |
+| pro     | <http://grafana.pro.localhost:8081> |
+
+- **Prometheus** recoge cada 15 segundos las métricas de la web (`/metrics`), la CPU y la
+  memoria de los pods y el número de réplicas.
+- **Grafana** las dibuja en el dashboard *Ranking de videojuegos*, que se abre al entrar.
+- Todo está en `k8s/monitoring`: el dashboard y las alertas son archivos del repositorio,
+  así que se instalan solos y no hay que configurar nada a mano.
+
+### Alertas
+
+| Alerta                | Se dispara cuando                                                      |
+|-----------------------|------------------------------------------------------------------------|
+| `WebReplicasNotReady` | Durante 1 minuto hay menos réplicas listas que las pedidas             |
+| `WebHighErrorRate`    | Durante 1 minuto más del 5 % de las peticiones acaba en error 5xx      |
+
+Para ver saltar la primera, se apaga la base de datos: las webs dejan de estar listas y en
+un par de minutos la alerta aparece en el dashboard y en *Alerting → Alert rules*.
+
+```bash
+kubectl --context k3d-dev -n ranking scale statefulset/postgres --replicas=0   # apagar
+kubectl --context k3d-dev -n ranking scale statefulset/postgres --replicas=1   # encender
+```
+
 ## Health-check
 
 | Ruta      | Pregunta que responde            | Con la BD caída | Con Redis caído  |
@@ -98,20 +132,23 @@ temporales, ejecuta los tests contra ellos y lo borra todo al terminar.
 |--------------------|------------------------------------------------------------------------|
 | `test_health.py`   | `/health` responde, y con la BD caída `/status` devuelve 503           |
 | `test_database.py` | Hay conexión, existen las tablas y la portada lee de la BD             |
+| `test_metrics.py`  | Las peticiones de usuarios se cuentan en `/metrics` y las probes no    |
 | `test_redis.py`    | La segunda lectura sale de Redis y, sin Redis, la app sigue funcionando |
 
 Salida:
 
 ```text
-tests/test_database.py::test_conexion_a_la_bd PASSED                     [ 11%]
-tests/test_database.py::test_existen_las_tablas PASSED                   [ 22%]
-tests/test_database.py::test_la_portada_lee_de_la_bd PASSED              [ 33%]
-tests/test_health.py::test_health_responde_ok PASSED                     [ 44%]
-tests/test_health.py::test_con_la_bd_caida_sigue_viva_pero_no_lista PASSED [ 55%]
-tests/test_redis.py::test_redis_responde PASSED                          [ 66%]
-tests/test_redis.py::test_la_segunda_lectura_sale_de_redis PASSED        [ 77%]
-tests/test_redis.py::test_invalidar_la_cache_obliga_a_volver_a_la_bd PASSED [ 88%]
+tests/test_database.py::test_conexion_a_la_bd PASSED                     [  9%]
+tests/test_database.py::test_existen_las_tablas PASSED                   [ 18%]
+tests/test_database.py::test_la_portada_lee_de_la_bd PASSED              [ 27%]
+tests/test_health.py::test_health_responde_ok PASSED                     [ 36%]
+tests/test_health.py::test_con_la_bd_caida_sigue_viva_pero_no_lista PASSED [ 45%]
+tests/test_metrics.py::test_las_peticiones_de_usuario_se_cuentan PASSED  [ 54%]
+tests/test_metrics.py::test_las_probes_no_se_cuentan PASSED              [ 63%]
+tests/test_redis.py::test_redis_responde PASSED                          [ 72%]
+tests/test_redis.py::test_la_segunda_lectura_sale_de_redis PASSED        [ 81%]
+tests/test_redis.py::test_invalidar_la_cache_obliga_a_volver_a_la_bd PASSED [ 90%]
 tests/test_redis.py::test_sin_redis_la_app_sigue_funcionando PASSED      [100%]
 
-============================== 9 passed in 0.12s ===============================
+============================== 11 passed in 0.19s ==============================
 ```

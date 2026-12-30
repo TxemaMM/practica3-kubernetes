@@ -1,0 +1,31 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ranking
+spec:
+  groups:
+    - name: ranking
+      rules:
+        # Hay menos réplicas listas de las que pedimos (2 en dev, 4 en pro)
+        - alert: WebReplicasNotReady
+          expr: |
+            kube_deployment_status_replicas_available{namespace="ranking", deployment="web"}
+              < kube_deployment_spec_replicas{namespace="ranking", deployment="web"}
+          for: 1m                    # tiene que durar 1 minuto: un reinicio normal no avisa
+          labels:
+            severity: critical
+          annotations:
+            summary: "Réplicas listas de la web: {{ $value }}, menos de las pedidas"
+            description: "Mira los pods con: make status. Si la BD está caída, es la causa."
+
+        # Más del 5 % de las peticiones acaban en error 5xx
+        - alert: WebHighErrorRate
+          expr: |
+            sum(rate(web_request_duration_seconds_count{status=~"5.."}[2m]))
+              / sum(rate(web_request_duration_seconds_count[2m])) > 0.05
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "El {{ $value | humanizePercentage }} de las peticiones da error"
+            description: "Mira los errores con: kubectl logs -n ranking -l app=web"

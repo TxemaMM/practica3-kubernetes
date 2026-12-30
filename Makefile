@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help check-tools test hosts cluster cluster-delete deploy status
+.PHONY: help check-tools test hosts cluster cluster-delete deploy status monitoring grafana-password traffic
 
 # Entorno sobre el que se trabaja: make cluster ENV=pro
 ENV ?= dev
@@ -10,10 +10,11 @@ endif
 # El contexto va siempre escrito, para no tocar pro creyendo que estamos en dev
 KUBECTL := kubectl --context k3d-$(ENV)
 
-HOSTS := app.dev.localhost app.pro.localhost
+HOSTS := app.dev.localhost app.pro.localhost grafana.dev.localhost grafana.pro.localhost
+PORT := $(if $(filter pro,$(ENV)),8081,8080)
 
 help: ## Muestra esta ayuda
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-15s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-17s %s\n", $$1, $$2}'
 	@echo "  Añade ENV=dev o ENV=pro para elegir entorno (por defecto, dev)"
 
 check-tools: ## Comprueba si están instalados docker, k3d, kubectl y helm
@@ -39,3 +40,15 @@ deploy: ## Despliega o actualiza la aplicación
 
 status: ## Muestra lo que hay desplegado
 	$(KUBECTL) --namespace ranking get pods,services,ingress,pvc -o wide
+
+monitoring: ## Instala o actualiza Prometheus y Grafana
+	@bash scripts/monitoring.sh $(ENV)
+
+grafana-password: ## Muestra la contraseña de Grafana (usuario admin)
+	@$(KUBECTL) --namespace monitoring get secret grafana -o jsonpath='{.data.admin-password}' | base64 -d; echo
+
+traffic: ## Visita la web durante 1 minuto, para ver moverse el dashboard
+	@echo "Visitando http://app.$(ENV).localhost:$(PORT) durante 1 minuto..."
+	@end=$$(($$(date +%s) + 60)); while [ $$(date +%s) -lt $$end ]; do \
+		curl -s -o /dev/null http://app.$(ENV).localhost:$(PORT); sleep 0.1; \
+	done

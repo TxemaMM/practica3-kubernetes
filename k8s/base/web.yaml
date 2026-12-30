@@ -2,11 +2,14 @@ apiVersion: v1
 kind: Service
 metadata:
   name: web
+  labels:
+    app: web               # Prometheus encuentra el Service por esta etiqueta
 spec:
   selector:
     app: web               # reparte entre todos los pods con esta etiqueta
   ports:
-    - port: 80
+    - name: http
+      port: 80
       targetPort: http
 ---
 # Deployment: la web no guarda nada dentro, así que sus réplicas son intercambiables

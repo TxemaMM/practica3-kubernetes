@@ -15,8 +15,9 @@ import redis
 import time
 import psycopg2
 import psycopg2.errors
-from flask import (Flask, flash, jsonify, redirect, render_template, request,
+from flask import (Flask, flash, g, jsonify, redirect, render_template, request,
                    session, url_for, Response, abort)
+from prometheus_client import CONTENT_TYPE_LATEST, Histogram, generate_latest
 from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
@@ -45,6 +46,39 @@ def add_instance_header(response):
     # Cabecera HTTP útil para comprobar el reparto con curl
     response.headers["X-Served-By"] = INSTANCE_NAME
     return response
+
+
+# --- Métricas para Prometheus ---
+# Un histograma guarda cuántas peticiones hubo y cuánto tardaron. De aquí salen el
+# número de peticiones, los errores (status 5xx) y el tiempo de respuesta.
+REQUEST_TIME = Histogram(
+    "web_request_duration_seconds",
+    "Duración de las peticiones de los usuarios",
+    ["method", "view", "status"],
+)
+# Las hacen Kubernetes y Prometheus, no los usuarios: falsearían las gráficas
+NOT_MEASURED = {"health", "status", "metrics"}
+
+
+@app.before_request
+def start_timer():
+    g.start = time.perf_counter()
+
+
+@app.after_request
+def record_request(response):
+    # view es el nombre de la función (p. ej. "vote"), no la URL: así
+    # /games/1/vote y /games/2/vote cuentan como lo mismo
+    if request.endpoint not in NOT_MEASURED:
+        REQUEST_TIME.labels(
+            request.method, request.endpoint or "not_found", response.status_code
+        ).observe(time.perf_counter() - g.start)
+    return response
+
+
+@app.get("/metrics")
+def metrics():
+    return Response(generate_latest(), content_type=CONTENT_TYPE_LATEST)
 
 
 # --- Almacenamiento de imágenes (MinIO) ---

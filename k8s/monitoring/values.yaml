@@ -1,0 +1,60 @@
+# Ajustes del chart kube-prometheus-stack (Prometheus + Grafana + su operador).
+# Trae mucho más de lo que necesitamos: aquí se apaga lo que sobra.
+
+# k3s junta estas piezas en un solo proceso: el chart las buscaría y no las encontraría
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeProxy: {enabled: false}
+kubeEtcd: {enabled: false}
+
+# No las usamos en el dashboard ni en las alertas
+kubeApiServer: {enabled: false}
+coreDns: {enabled: false}
+nodeExporter: {enabled: false}       # métricas del portátil, no de los pods
+alertmanager: {enabled: false}       # envía avisos por correo o Slack; aquí se ven en Grafana
+defaultRules: {create: false}        # más de 100 alertas genéricas; usamos las de alerts.yaml
+
+prometheusOperator:
+  admissionWebhooks: {enabled: false}
+  tls: {enabled: false}
+  resources:
+    requests: {cpu: 25m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+# De aquí salen las réplicas listas de cada Deployment
+kube-state-metrics:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
+
+prometheus:
+  prometheusSpec:
+    scrapeInterval: 15s              # cada cuánto recoge métricas
+    evaluationInterval: 15s          # cada cuánto revisa las alertas
+    retention: 2d
+    # Que use también nuestros ServiceMonitor y alertas, no solo los del chart
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: {cpu: 50m, memory: 256Mi}
+      limits: {memory: 1Gi}
+
+grafana:
+  admin:
+    existingSecret: grafana          # contraseña aleatoria, la crea scripts/monitoring.sh
+    userKey: admin-user
+    passwordKey: admin-password
+  defaultDashboardsEnabled: false    # solo nuestro dashboard
+  sidecar:
+    datasources:
+      alertmanager: {enabled: false}
+  testFramework: {enabled: false}
+  grafana.ini:
+    dashboards:
+      default_home_dashboard_path: /tmp/dashboards/ranking.json   # se abre al entrar
+  ingress:
+    enabled: true
+    ingressClassName: traefik        # el dominio lo pone scripts/monitoring.sh
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}

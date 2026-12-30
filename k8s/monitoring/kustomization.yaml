@@ -1,0 +1,15 @@
+# Lo nuestro: qué medir, cuándo avisar y cómo dibujarlo
+namespace: monitoring
+resources:
+  - servicemonitor.yaml
+  - alerts.yaml
+
+configMapGenerator:
+  - name: ranking-dashboard
+    files:
+      - ranking.json=dashboard.json
+    options:
+      labels:
+        grafana_dashboard: "1"       # Grafana carga solo los ConfigMap con esta etiqueta
+generatorOptions:
+  disableNameSuffixHash: true

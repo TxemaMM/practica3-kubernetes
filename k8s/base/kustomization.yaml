@@ -13,3 +13,6 @@ configMapGenerator:
     literals:
       - DB_HOST=postgres
       - MINIO_ENDPOINT=minio:9000
+      # Un proceso por pod: así /metrics da el total del pod. Para crecer, más pods
+      - GUNICORN_WORKERS=1
+      - GUNICORN_THREADS=8
